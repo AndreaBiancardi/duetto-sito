@@ -201,17 +201,16 @@
   /* lista d'attesa */
   .join { background:var(--soft); border-radius:36px; padding:48px 24px; text-align:center; }
   .join form { display:grid; gap:14px; margin:24px auto 0; max-width:520px; text-align:left; }
-  .row { display:grid; grid-template-columns:1fr 1fr; gap:14px; }
-  @media (max-width:520px) { .row { grid-template-columns:1fr; } }
   label { display:grid; gap:6px; font-weight:600; font-size:15px; }
-  input, select { font:inherit; color:var(--text); background:#fff; border:1.5px solid var(--border); border-radius:16px; padding:13px 15px; width:100%; }
-  input:focus, select:focus { outline:none; border-color:var(--primary); }
+  input { font:inherit; color:var(--text); background:#fff; border:1.5px solid var(--border); border-radius:16px; padding:13px 15px; width:100%; }
+  input:focus { outline:none; border-color:var(--primary); }
   .seg { display:flex; gap:8px; }
-  .seg label { display:block; flex:1; }
-  .seg input { position:absolute; opacity:0; width:1px; height:1px; }
-  .seg span { display:block; text-align:center; border:1.5px solid var(--border); border-radius:16px; padding:12px 8px; font-weight:600; cursor:pointer; background:#fff; }
-  .seg input:checked + span { background:var(--soft); border-color:var(--primary); font-weight:700; }
-  .seg input:focus-visible + span { outline:2px solid var(--primary); outline-offset:2px; }
+  .seg button { flex:1; font:inherit; font-weight:600; color:var(--text); text-align:center; border:1.5px solid var(--border); border-radius:16px; padding:12px 8px; cursor:pointer; background:#fff; }
+  .seg button:focus-visible { outline:2px solid var(--night); outline-offset:2px; }
+  .seg button:disabled { opacity:.6; cursor:default; }
+  .who { max-width:420px; margin:0 auto 26px; }
+  .who p { margin:0 0 10px; font-weight:600; }
+  .who p span { font-weight:400; color:var(--muted); }
   .check { display:flex; gap:10px; align-items:flex-start; font-weight:400; font-size:14px; color:var(--muted); }
   .check input { width:20px; height:20px; margin-top:2px; flex:none; accent-color:var(--primary); }
   .hp { position:absolute; left:-9999px; }
@@ -410,20 +409,9 @@
     <div id="join-form">
       <span class="pill"><span class="dot"></span>Apriamo a piccoli gruppi</span>
       <h2 class="h2" style="margin-top:14px">Sii tra i primi <em>a Milano.</em></h2>
-      <p class="sub" style="margin:0">Gratis, ci vuole un minuto.</p>
+      <p class="sub" style="margin:0">Gratis. Basta la tua email.</p>
       <form novalidate>
-        <div class="row">
-          <label>Nome<input name="first_name" autocomplete="given-name" maxlength="40" required></label>
-          <label>Email<input name="email" type="email" autocomplete="email" maxlength="254" required></label>
-        </div>
-        <div><div style="font-weight:600;font-size:15px;margin-bottom:6px">Sono</div>
-        <div class="seg">
-          <label><input type="radio" name="gender" value="donna"><span>Donna</span></label>
-          <label><input type="radio" name="gender" value="uomo"><span>Uomo</span></label>
-          <label><input type="radio" name="gender" value="altro"><span>Altro</span></label>
-        </div></div>
-        <label>Come ci hai conosciuto? <span style="font-weight:400;color:var(--muted)">(facoltativo)</span>
-          <select name="heard"><option value="">Scegli</option><option value="instagram">Instagram</option><option value="tiktok">TikTok</option><option value="amici">Da amici</option><option value="locale">In un locale</option><option value="altro">Altro</option></select></label>
+        <label>Email<input name="email" type="email" inputmode="email" autocomplete="email" autocapitalize="none" maxlength="254" required></label>
         <label class="hp" aria-hidden="true">Lascia vuoto<input name="website" tabindex="-1" autocomplete="off"></label>
         <label class="check"><input type="checkbox" name="consent" required><span>Ho almeno 18 anni e ho letto l’<a href="/privacy/" target="_blank">informativa privacy</a>. Userete la mia email solo per invitarmi su Duetto.</span></label>
         <button class="btn big" type="submit">Tienimi un posto</button>
@@ -433,8 +421,13 @@
     </div>
     <div class="done" id="join-done" hidden>
       <img src="/icon.png?v=8" alt="">
-      <h2 class="h2" style="margin-top:14px">Ci sei! <em>A presto.</em></h2>
+      <h2 class="h2" style="margin-top:14px">Sei in lista! <em>A presto.</em></h2>
       <p class="sub" style="margin:0 0 18px">Ti scriviamo appena è il tuo turno.</p>
+      <div class="who" id="join-who">
+        <p id="join-q">Per bilanciare gli inviti, sei… <span>(facoltativo)</span></p>
+        <div class="seg" role="group" aria-labelledby="join-q"><button type="button" value="donna">Donna</button><button type="button" value="uomo">Uomo</button><button type="button" value="altro">Altro</button></div>
+        <div class="msg" role="status" aria-live="polite"></div>
+      </div>
       <a class="btn" href="https://www.instagram.com/duetto_it/">Intanto seguici su Instagram</a>
     </div>
   </div>
@@ -495,22 +488,21 @@
   // lista d'attesa
   const f = document.querySelector('#join-form form'), msg = f.querySelector('.msg'), btn = f.querySelector('button');
   const utm = new URLSearchParams(location.search).get('utm_source') || (document.referrer.includes('instagram') ? 'instagram' : '');
-  const errors = { invalid_email: 'Controlla l’email.', invalid_name: 'Scrivi il tuo nome.', invalid_gender: 'Scegli una delle opzioni.', too_many_requests: 'Troppe richieste in questo momento: riprova tra un minuto.' };
+  const errors = { invalid_email: 'Controlla l’email.', too_many_requests: 'Troppe richieste in questo momento: riprova tra un minuto.' };
+  const rpc = (name, body) => fetch('https://vzfhpbvxxgoegwiomnoa.supabase.co/rest/v1/rpc/' + name, { method: 'POST', headers: { 'Content-Type': 'application/json', apikey: 'sb_publishable_SVjKi5gEke4cV-V0tPZfMw_O2kuaE96' }, body: JSON.stringify(body) });
+  let token = null; // codice della propria iscrizione: serve solo ad aggiungere il genere
   f.addEventListener('submit', async (e) => {
     e.preventDefault();
     const d = new FormData(f);
     if (d.get('website')) return;
-    const heard = d.get('heard') || '';
-    const ref = [heard, utm && utm !== heard ? 'link:' + utm : ''].filter(Boolean).join(' ').slice(0, 40) || null;
-    const body = { p_email: d.get('email'), p_first_name: d.get('first_name'), p_gender: d.get('gender'), p_referrer: ref };
-    if (!String(body.p_first_name || '').trim()) return (msg.textContent = errors.invalid_name);
+    const body = { p_email: d.get('email'), p_referrer: utm.slice(0, 40) || null };
     if (!/^[^@\s]+@[^@\s]+\.[a-z]{2,}$/i.test(String(body.p_email || '').trim())) return (msg.textContent = errors.invalid_email);
-    if (!body.p_gender) return (msg.textContent = 'Dicci se sei donna, uomo o altro.');
     if (!d.get('consent')) return (msg.textContent = 'Spunta la casella per continuare.');
     btn.disabled = true; msg.textContent = 'Un attimo…';
     try {
-      const r = await fetch('https://vzfhpbvxxgoegwiomnoa.supabase.co/rest/v1/rpc/join_waitlist', { method: 'POST', headers: { 'Content-Type': 'application/json', apikey: 'sb_publishable_SVjKi5gEke4cV-V0tPZfMw_O2kuaE96' }, body: JSON.stringify(body) });
+      const r = await rpc('join_waitlist', body);
       if (!r.ok) { const t = await r.text(); const k = Object.keys(errors).find((k) => t.includes(k)); throw new Error(k ? errors[k] : 'Qualcosa non ha funzionato. Riprova tra poco.'); }
+      token = await r.json();
       document.getElementById('join-form').hidden = true;
       document.getElementById('join-done').hidden = false;
     } catch (err) {
@@ -518,6 +510,21 @@
       btn.disabled = false;
     }
   });
+
+  // dopo l'iscrizione: genere facoltativo, un tocco
+  const who = document.getElementById('join-who'), choices = [...who.querySelectorAll('button')];
+  choices.forEach((b) => b.addEventListener('click', async () => {
+    const m = who.querySelector('.msg');
+    choices.forEach((x) => (x.disabled = true));
+    try {
+      const r = await rpc('set_waitlist_gender', { p_token: token, p_gender: b.value });
+      if (!r.ok) throw new Error();
+      who.innerHTML = '<p role="status">Grazie, fatto!</p>';
+    } catch {
+      m.textContent = 'Non siamo riusciti a salvarlo, ma sei comunque in lista.';
+      choices.forEach((x) => (x.disabled = false));
+    }
+  }));
 })();
 </script>
 <footer><div class="wrap">
